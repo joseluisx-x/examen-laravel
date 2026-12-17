@@ -63,7 +63,10 @@ Roles (`FBUSERSV4.CATEGORIA`):
 | `ADMIN` | Todo: estado, cuentas, registros, almacén, traslados y ajuste de stock. |
 | `ALMACEN` | Solo almacén, traslados y ajuste de stock. |
 
-Los usuarios con otro rol no pueden ingresar.
+Los usuarios con otro rol (p. ej. `VENDEDOR`, que sí ingresa al sistema legacy de escritorio)
+**no pueden ingresar al sistema web**. Es una decisión del proyecto: el requerimiento solo define
+los roles ADMIN y ALMACEN; si algún día se habilita un rol de solo consulta, habrá que definir y
+programar sus permisos antes de abrirle el login.
 
 En Firebird 2.5, la gramática de esquema del paquete no funciona con Laravel 12. `App\Database\Schema\FirebirdSchemaGrammar`
 la reemplaza: los `id` autoincrementales se crean con generador + trigger (`GEN_USERS_ID`, `TRG_USERS_ID_BI`) e
