@@ -3,9 +3,18 @@
 @section('titulo', 'Movimiento de almacén')
 
 @section('contenido')
+    @php
+        $almacenes = $almacenes ?? collect([(object) ['LINK' => (string) config('inventario.ajuste.cuenta_stock'), 'DETALLE' => 'Market Campo Verde']]);
+        $hoy = $hoy ?? now()->toDateString();
+        $itemsOld = array_values(old('items', []));
+        $motivoOld = old('motivo', 'salida');
+        $glosaOld = old('glosa', 'POR CONTEO EN PRODUCTOS');
+        $turnoOld = (string) old('turno', '0');
+    @endphp
+
     <h1>Nuevo movimiento de almacén</h1>
     <p class="suave">
-        Se graba en REGISTRO con la fecha de hoy, igual que el sistema actual.
+        Se graba en REGISTRO con la fecha del documento, igual que el sistema actual.
         <a href="{{ route('registros.index', ['sesion' => 3]) }}">Ver movimientos de almacén</a>
     </p>
 
@@ -23,42 +32,105 @@
             @endforeach
         </fieldset>
 
-        <label class="campo">Usuario responsable
-            <input type="text" name="usuario" value="{{ old('usuario', $usuario) }}" maxlength="32" required
-                   autocomplete="username" autocapitalize="characters">
-        </label>
+        <div class="form-grid">
+            <label class="campo">Usuario responsable
+                <input type="text" name="usuario" value="{{ old('usuario', $usuario) }}" maxlength="32" required
+                       autocomplete="username" autocapitalize="characters">
+            </label>
 
-        <div class="buscador">
-            <input type="search" id="buscar-producto" placeholder="Buscar producto o escanear código de barras"
-                   autocomplete="off" aria-label="Buscar producto" data-url="{{ route('almacen.buscar') }}">
-            <ul class="resultados" id="resultados" aria-live="polite"></ul>
+            <label class="campo">N° Doc
+                <input type="text" name="nro_doc" value="{{ old('nro_doc') }}" maxlength="16"
+                       inputmode="numeric" autocomplete="off" placeholder="123456">
+            </label>
+
+            <label class="campo">Fecha
+                <input type="date" name="fecha" value="{{ old('fecha', $hoy) }}" required>
+            </label>
+
+            <label class="campo">Turno
+                <select name="turno">
+                    @foreach (['0' => 'Mañana', '1' => 'Tarde', '2' => 'Noche'] as $valor => $etiqueta)
+                        <option value="{{ $valor }}" @selected($turnoOld === (string) $valor)>{{ $etiqueta }}</option>
+                    @endforeach
+                </select>
+            </label>
+
+            <label class="campo">Detalle Mov.
+                <select name="motivo">
+                    <option value="salida" @selected($motivoOld === 'salida')>Salida</option>
+                    <option value="merma" @selected($motivoOld === 'merma')>Merma</option>
+                </select>
+            </label>
+
+            <label class="campo">Glosa / detalle
+                <input type="text" name="glosa" value="{{ old('glosa', $glosaOld) }}" maxlength="100"
+                       placeholder="POR CONTEO EN PRODUCTOS">
+            </label>
+        </div>
+
+        <div class="panel agregar-producto">
+            <div class="fila-ajuste">
+                <button type="button" class="boton secundario" id="abrir-buscador-almacen">Buscar producto</button>
+                <div class="producto-elegido" id="producto-elegido">Ningún producto seleccionado.</div>
+            </div>
+            <div class="fila-ajuste">
+                <label class="campo">Cantidad
+                    <input type="number" id="cantidad-agregar" min="0.0001" step="any"
+                           inputmode="decimal" value="1">
+                </label>
+                <button type="button" class="boton" id="agregar-item">Agregar</button>
+            </div>
         </div>
 
         <div class="tabla-scroll">
             <table class="tabla-tarjetas items">
                 <thead>
-                <tr><th>Producto</th><th class="num">Stock actual</th><th class="num">Cantidad</th><th></th></tr>
+                <tr>
+                    <th>Código</th>
+                    <th>Movimiento</th>
+                    <th class="num">Cantidad</th>
+                    <th>Producto</th>
+                    <th class="num">PU</th>
+                    <th class="num">Sub_Total</th>
+                    <th></th>
+                </tr>
                 </thead>
                 <tbody id="items">
-                @foreach (old('items', []) as $i => $item)
-                    <tr data-noreg="{{ $item['producto'] ?? '' }}">
-                        <td class="principal">
-                            <input type="hidden" name="items[{{ $i }}][producto]" value="{{ $item['producto'] ?? '' }}">
-                            <input type="hidden" name="items[{{ $i }}][detalle]" value="{{ $item['detalle'] ?? '' }}">
-                            <input type="hidden" name="items[{{ $i }}][stock]" value="{{ $item['stock'] ?? '' }}">
-                            {{ $item['detalle'] ?? 'Producto '.($item['producto'] ?? '') }}
+                @foreach ($itemsOld as $i => $item)
+                    @php
+                        $noreg = $item['producto'] ?? '';
+                        $detalleProducto = $item['detalle'] ?? ('Producto '.$noreg);
+                        $codigoProducto = $item['codigo'] ?? (string) $noreg;
+                        $puProducto = $item['pu'] ?? '';
+                        $cantidadProducto = $item['cantidad'] ?? '';
+                    @endphp
+                    <tr data-noreg="{{ $noreg }}" data-pu="{{ $puProducto }}">
+                        <td data-titulo="Código">{{ $codigoProducto }}</td>
+                        <td data-titulo="Movimiento">
+                            <span data-movimiento>{{ $motivoOld === 'merma' ? 'Merma' : 'Salida' }} {{ $glosaOld }}</span>
                         </td>
-                        <td data-titulo="Stock actual" class="num">{{ $item['stock'] ?? '' }}</td>
                         <td data-titulo="Cantidad" class="num">
-                            <input type="number" name="items[{{ $i }}][cantidad]" value="{{ $item['cantidad'] ?? '' }}"
+                            <input type="hidden" name="items[{{ $i }}][producto]" value="{{ $noreg }}">
+                            <input type="hidden" name="items[{{ $i }}][detalle]" value="{{ $detalleProducto }}">
+                            <input type="hidden" name="items[{{ $i }}][codigo]" value="{{ $codigoProducto }}">
+                            <input type="hidden" name="items[{{ $i }}][pu]" value="{{ $puProducto }}">
+                            <input type="number" name="items[{{ $i }}][cantidad]" value="{{ $cantidadProducto }}"
                                    min="0.0001" step="any" inputmode="decimal" required>
                         </td>
+                        <td class="principal" data-titulo="Producto">{{ $detalleProducto }}</td>
+                        <td class="num" data-titulo="PU">{{ $puProducto }}</td>
+                        <td class="num" data-titulo="Sub_Total" data-subtotal></td>
                         <td><button type="button" class="quitar" aria-label="Quitar">✕</button></td>
                     </tr>
                 @endforeach
                 </tbody>
             </table>
-            <div class="vacio" id="sin-items" @if (old('items')) hidden @endif>Busca y agrega productos.</div>
+            <div class="vacio" id="sin-items" @if ($itemsOld) hidden @endif>Busca y agrega productos.</div>
+        </div>
+
+        <div class="totales">
+            <span class="suave">Total en Documento</span>
+            <strong id="total-documento">0</strong>
         </div>
 
         <div class="acciones">
@@ -67,117 +139,209 @@
         </div>
     </form>
 
+    @include('partials.buscador-productos', [
+        'id' => 'buscador-almacen',
+        'url' => route('almacen.buscar'),
+        'titulo' => 'Buscar producto',
+        'almacenes' => $almacenes,
+    ])
+
     <script>
     (() => {
-        const buscador = document.getElementById('buscar-producto');
-        const resultados = document.getElementById('resultados');
+        const form = document.getElementById('form-almacen');
+        const modal = document.getElementById('buscador-almacen');
         const cuerpo = document.getElementById('items');
         const vacio = document.getElementById('sin-items');
+        const totalTxt = document.getElementById('total-documento');
+        const elegidoTxt = document.getElementById('producto-elegido');
+        const cantidadAgregar = document.getElementById('cantidad-agregar');
+        const motivoSelect = form.querySelector('select[name="motivo"]');
+        const glosaInput = form.querySelector('input[name="glosa"]');
+        const almacenSelect = modal.querySelector('[data-almacen]');
+
         let contador = cuerpo.rows.length;
-        let temporizador = null;
-        let ultimaLista = [];
+        let seleccionado = null;
 
-        const formato = n => Number(n).toLocaleString('es-PE', { maximumFractionDigits: 4 });
+        const formato = n => Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+        const formatoCantidad = n => Number(n || 0).toLocaleString('es-PE', { maximumFractionDigits: 4 });
 
-        function actualizarVacio() { vacio.hidden = cuerpo.rows.length > 0; }
-
-        function oculto(nombre, valor) {
-            const input = document.createElement('input');
-            input.type = 'hidden'; input.name = nombre; input.value = valor;
-            return input;
+        function movimientoTexto() {
+            const motivo = motivoSelect.value === 'merma' ? 'Merma' : 'Salida';
+            const glosa = glosaInput.value.trim();
+            return `${motivo}${glosa ? ' ' + glosa : ''}`;
         }
 
-        function agregar(p) {
-            const existente = cuerpo.querySelector(`tr[data-noreg="${p.noreg}"] input[type=number]`);
-            if (existente) { existente.focus(); existente.select(); return; }
+        function actualizarMovimiento() {
+            cuerpo.querySelectorAll('[data-movimiento]').forEach(el => {
+                el.textContent = movimientoTexto();
+            });
+        }
 
+        function actualizarTotales() {
+            let total = 0;
+            cuerpo.querySelectorAll('tr').forEach(tr => {
+                const cantidad = parseFloat(tr.querySelector('input[type="number"]')?.value || '0') || 0;
+                const pu = parseFloat(tr.dataset.pu || '0') || 0;
+                const subtotal = cantidad * pu;
+                const celda = tr.querySelector('[data-subtotal]');
+                if (celda) celda.textContent = formato(subtotal);
+                total += subtotal;
+            });
+            totalTxt.textContent = formato(total);
+        }
+
+        function actualizarVacio() {
+            vacio.hidden = cuerpo.rows.length > 0;
+            actualizarTotales();
+        }
+
+        function filaDe(noreg) {
+            return [...cuerpo.rows].find(tr => tr.dataset.noreg === String(noreg));
+        }
+
+        function crearFila(p, cantidad) {
             const i = contador++;
-            const fila = cuerpo.insertRow();
-            fila.dataset.noreg = p.noreg;
+            const tr = cuerpo.insertRow();
+            tr.dataset.noreg = p.noreg;
+            tr.dataset.pu = p.pc ?? p.costo ?? p.pu ?? p.precio ?? 0;
 
-            const celdaProducto = fila.insertCell();
-            celdaProducto.className = 'principal';
-            celdaProducto.append(
-                oculto(`items[${i}][producto]`, p.noreg),
-                oculto(`items[${i}][detalle]`, p.detalle),
-                oculto(`items[${i}][stock]`, formato(p.stock)),
-                document.createTextNode(p.detalle),
+            const codigo = document.createElement('td');
+            codigo.dataset.titulo = 'Código';
+            codigo.textContent = p.codigo ?? p.producto ?? p.noreg ?? '';
+            tr.append(codigo);
+
+            const mov = document.createElement('td');
+            mov.dataset.titulo = 'Movimiento';
+            const movSpan = document.createElement('span');
+            movSpan.dataset.movimiento = '';
+            movSpan.textContent = movimientoTexto();
+            mov.append(movSpan);
+            tr.append(mov);
+
+            const celdaCantidad = document.createElement('td');
+            celdaCantidad.className = 'num';
+            celdaCantidad.dataset.titulo = 'Cantidad';
+
+            const oculto = (nombre, valor) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = `items[${i}][${nombre}]`;
+                input.value = valor ?? '';
+                return input;
+            };
+
+            const inputCantidad = document.createElement('input');
+            Object.assign(inputCantidad, {
+                type: 'number',
+                name: `items[${i}][cantidad]`,
+                value: cantidad,
+                min: '0.0001',
+                step: 'any',
+                inputMode: 'decimal',
+                required: true,
+            });
+
+            celdaCantidad.append(
+                oculto('producto', p.noreg),
+                oculto('detalle', p.detalle ?? p.descripcion ?? ''),
+                oculto('codigo', p.codigo ?? p.producto ?? p.noreg),
+                oculto('pu', p.pc ?? p.costo ?? p.pu ?? p.precio ?? 0),
+                inputCantidad,
             );
-            const codigo = document.createElement('div');
-            codigo.className = 'suave';
-            codigo.textContent = `${p.codigo ?? ''} ${p.unidad ?? ''}`;
-            celdaProducto.append(codigo);
+            tr.append(celdaCantidad);
 
-            const celdaStock = fila.insertCell();
-            celdaStock.className = 'num'; celdaStock.dataset.titulo = 'Stock actual';
-            celdaStock.textContent = formato(p.stock);
+            const producto = document.createElement('td');
+            producto.className = 'principal';
+            producto.dataset.titulo = 'Producto';
+            producto.textContent = p.detalle ?? p.descripcion ?? '';
+            tr.append(producto);
 
-            const celdaCantidad = fila.insertCell();
-            celdaCantidad.className = 'num'; celdaCantidad.dataset.titulo = 'Cantidad';
-            const cantidad = document.createElement('input');
-            Object.assign(cantidad, { type: 'number', name: `items[${i}][cantidad]`, min: '0.0001', step: 'any', required: true, value: 1 });
-            cantidad.inputMode = 'decimal';
-            celdaCantidad.append(cantidad);
+            const precio = document.createElement('td');
+            precio.className = 'num';
+            precio.dataset.titulo = 'PU';
+            precio.textContent = formato(p.pc ?? p.costo ?? p.pu ?? p.precio ?? 0);
+            tr.append(precio);
 
-            const celdaQuitar = fila.insertCell();
+            const subtotal = document.createElement('td');
+            subtotal.className = 'num';
+            subtotal.dataset.titulo = 'Sub_Total';
+            subtotal.dataset.subtotal = '';
+            subtotal.textContent = formato(cantidad * Number(tr.dataset.pu));
+            tr.append(subtotal);
+
+            const quitarCelda = document.createElement('td');
             const quitar = document.createElement('button');
             Object.assign(quitar, { type: 'button', className: 'quitar', textContent: '✕' });
             quitar.setAttribute('aria-label', 'Quitar');
-            celdaQuitar.append(quitar);
+            quitarCelda.append(quitar);
+            tr.append(quitarCelda);
 
-            resultados.replaceChildren();
-            buscador.value = '';
             actualizarVacio();
-            cantidad.focus(); cantidad.select();
         }
 
-        async function buscar() {
-            const q = buscador.value.trim();
-            if (q.length < 2) { resultados.replaceChildren(); ultimaLista = []; return; }
-
-            const respuesta = await fetch(`${buscador.dataset.url}?q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
-            if (!respuesta.ok) return;
-            ultimaLista = await respuesta.json();
-
-            resultados.replaceChildren(...ultimaLista.map(p => {
-                const li = document.createElement('li');
-                const boton = document.createElement('button');
-                boton.type = 'button';
-                boton.textContent = `${p.detalle} — ${p.codigo ?? ''} · stock ${formato(p.stock)}`;
-                boton.addEventListener('click', () => agregar(p));
-                li.append(boton);
-                return li;
-            }));
-
-            if (!ultimaLista.length) {
-                const li = document.createElement('li');
-                li.className = 'vacio';
-                li.textContent = 'Sin resultados';
-                resultados.append(li);
+        function agregarSeleccionado() {
+            if (!seleccionado) {
+                modal.abrir({ almacen: almacenSelect?.value });
+                return;
             }
+
+            const cantidad = Number(cantidadAgregar.value);
+            if (!Number.isFinite(cantidad) || cantidad <= 0) {
+                cantidadAgregar.focus();
+                return;
+            }
+
+            const existente = filaDe(seleccionado.noreg);
+            if (existente) {
+                const input = existente.querySelector('input[type="number"]');
+                input.focus();
+                input.select();
+                return;
+            }
+
+            crearFila(seleccionado, cantidad);
+            seleccionado = null;
+            elegidoTxt.textContent = 'Ningún producto seleccionado.';
+            cantidadAgregar.value = 1;
         }
 
-        buscador.addEventListener('input', () => { clearTimeout(temporizador); temporizador = setTimeout(buscar, 250); });
+        modal.addEventListener('seleccionar', e => {
+            seleccionado = e.detail;
+            elegidoTxt.textContent = `${seleccionado.detalle ?? seleccionado.descripcion} — ${seleccionado.codigo ?? seleccionado.producto ?? ''} · stock ${formatoCantidad(seleccionado.stock ?? seleccionado.cantidad)} ${seleccionado.unidad ?? ''}`;
+            cantidadAgregar.focus();
+            cantidadAgregar.select();
+        });
 
-        // Lector de código de barras: escribe el código y pulsa Enter.
-        buscador.addEventListener('keydown', async e => {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            clearTimeout(temporizador);
-            await buscar();
-            const q = buscador.value.trim();
-            const exacto = ultimaLista.filter(p => p.codigo === q);
-            if (exacto.length === 1) agregar(exacto[0]);
-            else if (ultimaLista.length === 1) agregar(ultimaLista[0]);
+        document.getElementById('abrir-buscador-almacen').addEventListener('click', () => {
+            modal.abrir({ almacen: almacenSelect?.value });
+        });
+
+        document.getElementById('agregar-item').addEventListener('click', agregarSeleccionado);
+
+        cuerpo.addEventListener('input', e => {
+            if (e.target.matches('input[type="number"]')) actualizarTotales();
         });
 
         cuerpo.addEventListener('click', e => {
-            if (e.target.closest('.quitar')) { e.target.closest('tr').remove(); actualizarVacio(); }
+            if (e.target.closest('.quitar')) {
+                e.target.closest('tr').remove();
+                actualizarVacio();
+            }
         });
 
-        document.getElementById('form-almacen').addEventListener('submit', e => {
-            if (!cuerpo.rows.length) { e.preventDefault(); buscador.focus(); alert('Agrega al menos un producto.'); }
+        motivoSelect.addEventListener('change', actualizarMovimiento);
+        glosaInput.addEventListener('input', actualizarMovimiento);
+
+        form.addEventListener('submit', e => {
+            if (!cuerpo.rows.length) {
+                e.preventDefault();
+                alert('Agrega al menos un producto.');
+                modal.abrir({ almacen: almacenSelect?.value });
+            }
         });
+
+        actualizarVacio();
+        actualizarMovimiento();
     })();
     </script>
 @endsection

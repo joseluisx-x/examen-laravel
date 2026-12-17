@@ -11,7 +11,10 @@
 <header class="barra">
     <div class="contenido">
         <a class="marca" href="{{ route(auth()->user()->esAdmin() ? 'estado' : 'ajuste.index') }}">{{ config('app.name') }}</a>
-        <nav>
+
+        <button class="menu-toggle" type="button" id="menu-toggle" aria-controls="nav-principal" aria-expanded="false" aria-label="Abrir menú">☰ Menú</button>
+
+        <nav id="nav-principal">
             @if (auth()->user()->esAdmin())
                 <a href="{{ route('cuentas.index') }}" @class(['activo' => request()->routeIs('cuentas.*')])>Cuentas</a>
                 <a href="{{ route('registros.index') }}" @class(['activo' => request()->routeIs('registros.*')])>Registro</a>
@@ -23,6 +26,7 @@
                 <a href="{{ route('estado') }}" @class(['activo' => request()->routeIs('estado')])>Estado</a>
             @endif
         </nav>
+
         @auth
             <div class="sesion">
                 <span class="suave">{{ auth()->user()->username }}</span>
@@ -50,5 +54,18 @@
 
     @yield('contenido')
 </main>
+
+<script>
+(() => {
+    const boton = document.getElementById('menu-toggle');
+    const nav = document.getElementById('nav-principal');
+    if (!boton || !nav) return;
+
+    boton.addEventListener('click', () => {
+        const abierto = nav.classList.toggle('abierto');
+        boton.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+    });
+})();
+</script>
 </body>
 </html>
