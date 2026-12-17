@@ -3,6 +3,22 @@
 Sistema de inventario web (Laravel 12, MVC) sobre la base Firebird `store.fdb`.
 Interfaz responsiva para navegadores de Android, iOS, Windows y Linux.
 
+## Arquitectura
+
+Se mantiene un **monolito Laravel por capas** (`Controllers → Services → Models`), sin microservicios:
+
+- Los controladores solo validan y responden; las escrituras en Firebird viven aisladas en
+  `App\Services\Almacen\…` (transacción única, `WITH LOCK`, generadores `GENNROREG`), con
+  constructores puros de líneas (`LineasMovimiento`, `LineasTraslado`) probados sin base de datos.
+- La autenticación legacy queda encapsulada en `App\Support\CifradoLegacy` +
+  `App\Auth\LegacyUserProvider`: el examen exige validar contra `FBUSERSV4` con el algoritmo de
+  `cifrado.pas`, no bcrypt, y aislarlo evita tocar el resto del sistema.
+- No microservicios: el dominio es una sola base Firebird monolítica del sistema anterior, el
+  despliegue es un único `php artisan serve` en hosting barato (sesión/caché en archivo, colas
+  síncronas) y el plazo no da para red de servicios. El costo aceptado es el habitual de Laravel
+  en hosting compartido (CPU/memoria justas), mitigado manteniendo la app simple y sin procesos
+  extra permanentes.
+
 ## Requisitos
 
 - PHP 8.3 con `extension=pdo_firebird` habilitada en `php.ini`
@@ -18,13 +34,13 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Configura la conexión en `.env`:
+Configura la conexión en `.env` (la ruta de la base es local a cada máquina):
 
 ```dotenv
 DB_CONNECTION=firebird
 DB_HOST=localhost
 DB_PORT=3050
-DB_DATABASE="C:/Ecorsasoft/STORE.FDB"
+DB_DATABASE="C:/ruta/local/a/STORE.FDB"
 DB_USERNAME=SYSDBA
 DB_PASSWORD=tu_clave
 DB_CHARSET=UTF8
@@ -117,20 +133,27 @@ Para nuevas tablas, hereda de `App\Models\FirebirdModel` y declara `$table` y `$
 ## Pruebas
 
 ```bash
-php artisan test                          # todas
+php artisan test                          # todas (158 pruebas al entregar)
 php artisan test --testsuite=Unit         # sin base de datos
-php artisan test --testsuite=Integration  # contra store.fdb real (solo lectura)
+php artisan test --testsuite=Integration  # contra la copia STORE_PRUEBAS.FDB
 ```
 
 Las pruebas **nunca usan la base de producción**: apuntan a una copia en `storage/firebird/STORE_PRUEBAS.FDB`
 (o a la ruta de `DB_DATABASE_PRUEBAS`). Las pruebas de escritura además verifican que el nombre contenga `PRUEBAS`
 y revierten todo al terminar. Si la copia no existe, las pruebas de integración se omiten.
 
-Para crear o renovar la copia (con la contraseña de SYSDBA en `ISC_PASSWORD`):
+Para crear o renovar la copia (con la contraseña de SYSDBA en `ISC_PASSWORD`), usando el
+`gbak.exe` del servidor Firebird 3 instalado y rutas locales de cada máquina:
 
-```bash
-set ISC_USER=SYSDBA
-set ISC_PASSWORD=tu_clave
-"C:\Program Files\Firebird\Firebird_2_5\bin\gbak.exe" -b -g localhost:C:/Ecorsasoft/STORE.FDB storage/firebird/STORE_PRUEBAS.FBK
-"C:\Program Files\Firebird\Firebird_2_5\bin\gbak.exe" -rep storage/firebird/STORE_PRUEBAS.FBK localhost:C:/laragon/www/sisinventarios/storage/firebird/STORE_PRUEBAS.FDB
+```powershell
+$env:ISC_USER = "SYSDBA"
+$env:ISC_PASSWORD = "<clave>"
+& "C:\Program Files\Firebird\Firebird_3_0\gbak.exe" -b -g localhost:<ruta-local-a-STORE.FDB> storage/firebird/STORE_PRUEBAS.FBK
+& "C:\Program Files\Firebird\Firebird_3_0\gbak.exe" -rep storage/firebird/STORE_PRUEBAS.FBK localhost:<ruta-local-del-proyecto>/storage/firebird/STORE_PRUEBAS.FDB
 ```
+
+Si la copia existente es de ODS antiguo (11.2) y el servidor la rechaza con
+“unsupported on-disk structure”, renómbrala (p. ej. `STORE_PRUEBAS_ODS11.FDB`) y restaura el
+`.FBK` creando la base nueva (`gbak -c …`), para que quede en el ODS del servidor. Tras
+restaurar, la copia necesita la tabla `users` del andamiaje: `migrate --seed` apuntando
+`DB_DATABASE` a la copia (las pruebas de login, en cambio, usan `FBUSERSV4` como producción).
