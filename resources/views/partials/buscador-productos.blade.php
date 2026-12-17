@@ -102,7 +102,7 @@
             const precio = document.createElement('td');
             precio.className = 'num';
             precio.dataset.titulo = 'PU';
-            precio.textContent = formato(p.pc ?? p.costo ?? p.pu ?? p.precio ?? 0);
+            precio.textContent = formato(p.pu ?? p.precio ?? p.pc ?? p.costo ?? 0);
             fila.append(precio);
 
             const stock = document.createElement('td');
