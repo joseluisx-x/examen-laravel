@@ -68,6 +68,27 @@ class LineasMovimientoTest extends TestCase
         $this->assertSame('6.580000', $producto['MONTO']);
     }
 
+    public function test_entrada_igual_al_sistema_actual(): void
+    {
+        // Filas legacy reales "Entradas/Stock Entradas" (DUAL 339043, ULINK 5932):
+        // misma contrapartida y signos que Sobrantes, solo cambia el prefijo.
+        [$contra, $producto] = LineasMovimiento::construir(
+            TipoMovimiento::Entrada,
+            ['LINK' => '2080100003558', 'PRODUCTO' => '8809467122087', 'UNIDAD' => 'NIU', 'PC' => '3'],
+            '53', 339043, 339044, 339045, 'SYSDBA', Carbon::parse('2026-12-16'), self::CONFIG,
+        );
+
+        $this->assertSame('Entradas  53 NIU 8809467122087;', $contra['DETALLE']);
+        $this->assertSame('5932', $contra['ULINK']);
+        $this->assertSame('-53.000000', $contra['CANTIDAD']);
+        $this->assertSame('-159.000000', $contra['MONTO']);
+
+        $this->assertSame('Stock Entradas  -53.00 NIU 8809467122087;', $producto['DETALLE']);
+        $this->assertSame('2080100003558', $producto['ULINK']);
+        $this->assertSame('53.000000', $producto['CANTIDAD']);
+        $this->assertSame('159.000000', $producto['MONTO']);
+    }
+
     public function test_merma_igual_a_salidas_xlsx(): void
     {
         // Valores de documentos/salidas.xlsx (NOREG 642953/642954, DUAL 642952).

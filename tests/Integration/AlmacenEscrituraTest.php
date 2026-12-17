@@ -169,6 +169,23 @@ class AlmacenEscrituraTest extends TestCase
         $this->assertSame('PRUEBAS', session('almacen.usuario'));
     }
 
+    public function test_entrada_aumenta_stock_con_formato_legacy(): void
+    {
+        $producto = $this->productoConStock(0);
+        $antes = $this->stock($producto);
+        $codigo = trim((string) ($producto->PRODUCTO ?: $producto->LINK));
+
+        $dual = $this->registrar(TipoMovimiento::Entrada, [['producto' => $producto->NOREG, 'cantidad' => '2']]);
+
+        $lineas = Registro::where('DUAL', $dual)->orderBy('NOREG')->get();
+        $this->assertCount(2, $lineas);
+        $this->assertSame(config('inventario.cuenta_contrapartida'), $lineas[0]->ULINK);
+        $this->assertSame('Entradas  2 NIU '.$codigo.';', $lineas[0]->DETALLE);
+        $this->assertSame('Stock Entradas  -2.00 NIU '.$codigo.';', $lineas[1]->DETALLE);
+        $this->assertEqualsWithDelta(0, (float) $lineas->sum('MONTO'), 0.000001);
+        $this->assertSame(bcadd($antes, '2', 6), bcadd($this->stock($producto), '0', 6), 'El trigger no aumentó el stock.');
+    }
+
     public function test_busqueda_de_productos_json(): void
     {
         $producto = $this->productoConStock(1);

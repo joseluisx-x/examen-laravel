@@ -33,7 +33,8 @@ class AlmacenValidacionTest extends TestCase
             ->assertOk()
             ->assertSee('Nuevo movimiento de almacén')
             ->assertSee('Salida (baja de stock)')
-            ->assertSee('Sobrante (ingreso de stock)');
+            ->assertSee('Sobrante (ingreso de stock)')
+            ->assertSee('Entrada (ingreso de stock)');
     }
 
     public function test_requiere_productos(): void

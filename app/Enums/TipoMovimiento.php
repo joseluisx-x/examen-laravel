@@ -13,11 +13,15 @@ enum TipoMovimiento: string
     /** Alta de stock: "Sobrantes" / "Stock Sobrantes". */
     case Sobrante = 'sobrante';
 
+    /** Ingreso de stock: "Entradas" / "Stock Entradas" (misma contrapartida que Sobrantes). */
+    case Entrada = 'entrada';
+
     public function etiqueta(): string
     {
         return match ($this) {
             self::Salida => 'Salida (baja de stock)',
             self::Sobrante => 'Sobrante (ingreso de stock)',
+            self::Entrada => 'Entrada (ingreso de stock)',
         };
     }
 
@@ -30,6 +34,10 @@ enum TipoMovimiento: string
     /** Prefijo de DETALLE en la línea de contrapartida. */
     public function prefijo(): string
     {
-        return $this === self::Salida ? 'Salidas' : 'Sobrantes';
+        return match ($this) {
+            self::Salida => 'Salidas',
+            self::Sobrante => 'Sobrantes',
+            self::Entrada => 'Entradas',
+        };
     }
 }

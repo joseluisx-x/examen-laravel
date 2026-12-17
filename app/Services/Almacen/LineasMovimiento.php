@@ -66,7 +66,7 @@ class LineasMovimiento
             // El sistema actual escribe la cantidad de "Stock Sobrantes" con signo y dos decimales: "-5.00".
             $detalleProducto = $tipo === TipoMovimiento::Salida
                 ? "Stock Salidas  {$texto} {$sufijo}"
-                : 'Stock Sobrantes  '.number_format(-(float) $cantidad, 2, '.', '')." {$sufijo}";
+                : 'Stock '.$tipo->prefijo().'  '.number_format(-(float) $cantidad, 2, '.', '')." {$sufijo}";
         }
 
         // FECHADETALLE y UNIDADPRODUCTO son columnas COMPUTED BY en REGISTRO: las calcula la base.
