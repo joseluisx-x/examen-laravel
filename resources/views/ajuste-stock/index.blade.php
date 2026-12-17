@@ -7,7 +7,9 @@
     <p class="suave">
         Productos de la cuenta {{ $cuentaStock }}. Ingresa el stock contado físicamente: se registra la diferencia
         contra la cuenta {{ $contrapartida }} (Sobrante y faltante).
-        <a href="{{ route('registros.index', ['sesion' => 3]) }}">Ver movimientos de almacén</a>
+        @if (auth()->user()->esAdmin())
+            <a href="{{ route('registros.index', ['sesion' => 3]) }}">Ver movimientos de almacén</a>
+        @endif
     </p>
 
     <div id="ajuste" data-buscar="{{ route('ajuste.productos') }}" data-registrar="{{ route('ajuste.store') }}">
@@ -51,6 +53,7 @@
         const seleccionadoTxt = document.getElementById('seleccionado');
         const mensaje = document.getElementById('mensaje');
         const token = document.querySelector('meta[name="csrf-token"]').content;
+        const esAdmin = @json(auth()->user()->esAdmin());
         let seleccionado = null;
 
         const formato = n => Number(n).toLocaleString('es-PE', { maximumFractionDigits: 4 });
@@ -60,7 +63,7 @@
             mensaje.textContent = texto;
             if (enlace) {
                 const a = document.createElement('a');
-                a.href = enlace; a.textContent = ' Ver registro';
+                a.href = enlace; a.textContent = esAdmin ? ' Ver registro' : ' Volver al ajuste';
                 mensaje.append(a);
             }
             mensaje.hidden = false;

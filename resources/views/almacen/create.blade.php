@@ -15,7 +15,9 @@
     <h1>Nuevo movimiento de almacén</h1>
     <p class="suave">
         Se graba en REGISTRO con la fecha del documento, igual que el sistema actual.
-        <a href="{{ route('registros.index', ['sesion' => 3]) }}">Ver movimientos de almacén</a>
+        @if (auth()->user()->esAdmin())
+            <a href="{{ route('registros.index', ['sesion' => 3]) }}">Ver movimientos de almacén</a>
+        @endif
     </p>
 
     <form method="post" action="{{ route('almacen.store') }}" id="form-almacen">
@@ -332,6 +334,19 @@
         motivoSelect.addEventListener('change', actualizarMovimiento);
         glosaInput.addEventListener('input', actualizarMovimiento);
 
+        const opcionMerma = motivoSelect.querySelector('option[value="merma"]');
+        const tipos = form.querySelectorAll('input[name="tipo"]');
+
+        function actualizarMotivoPorTipo() {
+            const tipo = form.querySelector('input[name="tipo"]:checked')?.value;
+            const esSalida = tipo === 'salida';
+            if (opcionMerma) opcionMerma.disabled = !esSalida;
+            if (!esSalida && motivoSelect.value === 'merma') motivoSelect.value = 'salida';
+            actualizarMovimiento();
+        }
+
+        tipos.forEach(el => el.addEventListener('change', actualizarMotivoPorTipo));
+
         form.addEventListener('submit', e => {
             if (!cuerpo.rows.length) {
                 e.preventDefault();
@@ -341,7 +356,7 @@
         });
 
         actualizarVacio();
-        actualizarMovimiento();
+        actualizarMotivoPorTipo();
     })();
     </script>
 @endsection

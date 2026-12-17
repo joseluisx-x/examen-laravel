@@ -12,7 +12,9 @@
     <p class="suave">
         Registra la transferencia de cantidad de un producto a otro dentro de los almacenes.
         Se graba en REGISTRO con el mismo formato que el sistema actual.
-        <a href="{{ route('registros.index', ['sesion' => 30]) }}">Ver traslados</a>
+        @if (auth()->user()->esAdmin())
+            <a href="{{ route('registros.index', ['sesion' => 30]) }}">Ver traslados</a>
+        @endif
     </p>
 
     <form method="post" action="{{ route('traslados.store') }}" id="form-traslado">
