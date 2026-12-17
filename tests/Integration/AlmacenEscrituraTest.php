@@ -177,4 +177,49 @@ class AlmacenEscrituraTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['noreg' => $producto->NOREG]);
     }
+
+    public function test_merma_graba_dos_lineas_con_formato_legacy(): void
+    {
+        $producto = $this->productoConStock(2);
+        $antes = $this->stock($producto);
+        $codigo = trim((string) ($producto->PRODUCTO ?: $producto->LINK));
+
+        $dual = app(RegistrarMovimiento::class)->ejecutar(
+            TipoMovimiento::Salida,
+            [['producto' => $producto->NOREG, 'cantidad' => '2']],
+            'pruebas',
+            null,
+            ['motivo' => 'merma', 'glosa' => 'POR CONTEO EN PRODUCTOS', 'nro_doc' => '123456', 'turno' => 0],
+        );
+
+        $lineas = Registro::where('DUAL', $dual)->orderBy('NOREG')->get();
+        $this->assertCount(2, $lineas);
+        $this->assertSame(config('inventario.merma.cuenta_contrapartida'), $lineas[0]->ULINK);
+        $this->assertSame('Merma POR CONTEO EN PRODUCTOS Doc Nº123456; 2 NIU '.$codigo.';', $lineas[0]->DETALLE);
+        $this->assertSame($producto->LINK, $lineas[1]->ULINK);
+        $this->assertSame('Stock Merma POR CONTEO EN PRODUCTOS Doc Nº123456; 2 NIU '.$codigo.';', $lineas[1]->DETALLE);
+        $this->assertEqualsWithDelta(0, (float) $lineas->sum('MONTO'), 0.000001);
+        $this->assertSame('PRUEBAS', $lineas[0]->NICK);
+
+        foreach ($lineas as $linea) {
+            $this->assertSame(3, (int) $linea->TIPO_SESION);
+            $this->assertSame(0, (int) $linea->TURNO);
+        }
+
+        $this->assertSame(bcsub($antes, '2', 6), bcadd($this->stock($producto), '0', 6), 'El trigger no descontó el stock.');
+    }
+
+    public function test_busqueda_multi_termino_y_por_almacen(): void
+    {
+        $producto = $this->productoConStock(1);
+        $terminos = implode(';', array_slice(preg_split('/\s+/', trim((string) $producto->DETALLE)) ?: [], 0, 2));
+
+        $this->getJson('/almacen/productos?q='.urlencode($terminos).'&almacen='.urlencode((string) $producto->ULINK))
+            ->assertOk()
+            ->assertJsonFragment(['noreg' => $producto->NOREG]);
+
+        $this->getJson('/almacen/productos?q='.urlencode($terminos).'&almacen=999999')
+            ->assertOk()
+            ->assertJsonMissing(['noreg' => $producto->NOREG]);
+    }
 }

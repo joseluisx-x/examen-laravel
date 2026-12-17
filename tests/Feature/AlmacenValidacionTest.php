@@ -46,11 +46,19 @@ class AlmacenValidacionTest extends TestCase
         $this->enviar(['tipo' => 'compra'])->assertSessionHasErrors('tipo');
     }
 
-    public function test_requiere_usuario_valido(): void
+    public function test_rechaza_usuario_invalido(): void
     {
-        $this->enviar(['usuario' => ''])->assertSessionHasErrors('usuario');
+        // Sin usuario se usa el de la sesión (LegacyUser PRUEBAS): ya no es obligatorio.
         $this->enviar(['usuario' => str_repeat('A', 33)])->assertSessionHasErrors('usuario');
         $this->enviar(['usuario' => "x'; DROP"])->assertSessionHasErrors('usuario');
+    }
+
+    public function test_rechaza_campos_legacy_invalidos(): void
+    {
+        $this->enviar(['motivo' => 'compra'])->assertSessionHasErrors('motivo');
+        $this->enviar(['turno' => 9])->assertSessionHasErrors('turno');
+        $this->enviar(['fecha' => '16/12/2026'])->assertSessionHasErrors('fecha');
+        $this->enviar(['nro_doc' => str_repeat('1', 17)])->assertSessionHasErrors('nro_doc');
     }
 
     public function test_rechaza_cantidades_invalidas(): void

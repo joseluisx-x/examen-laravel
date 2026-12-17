@@ -17,9 +17,10 @@ class LoginTest extends TestCase
 {
     protected bool $autenticar = false;
 
-    private const ADMIN = 'SYSDBA';
+    // Usuario ADMIN temporal creado solo en la copia de pruebas: ninguna clave real en el repo.
+    private const ADMIN = 'ADMIN.PRUEBA';
 
-    private const CLAVE_ADMIN = 'JOELANDNICOLE';
+    private const CLAVE_ADMIN = 'ClavePrueba1';
 
     protected function setUp(): void
     {
@@ -36,6 +37,26 @@ class LoginTest extends TestCase
         }
 
         RateLimiter::clear(self::ADMIN.'|127.0.0.1');
+
+        DB::connection('firebird')->table('FBUSERSV4')->updateOrInsert(
+            ['NICK' => self::ADMIN],
+            [
+                'CATEGORIA' => 'ADMIN',
+                'CLAVE' => CifradoLegacy::encriptar(self::CLAVE_ADMIN),
+                'NOMBRE' => 'Prueba',
+            ],
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        try {
+            DB::connection('firebird')->table('FBUSERSV4')->where('NICK', self::ADMIN)->delete();
+        } catch (Throwable) {
+            // Sin copia de pruebas no hay nada que limpiar.
+        }
+
+        parent::tearDown();
     }
 
     public function test_admin_ingresa_con_su_clave_legacy(): void
@@ -52,7 +73,7 @@ class LoginTest extends TestCase
 
     public function test_el_usuario_no_distingue_mayusculas(): void
     {
-        $this->post('/login', ['username' => ' sysdba ', 'password' => self::CLAVE_ADMIN]);
+        $this->post('/login', ['username' => ' admin.prueba ', 'password' => self::CLAVE_ADMIN]);
 
         $this->assertAuthenticated();
         $this->assertSame(self::ADMIN, auth()->user()->username);
@@ -183,7 +204,7 @@ class LoginTest extends TestCase
 
     public function test_el_proveedor_devuelve_un_legacy_user(): void
     {
-        $usuario = auth()->guard()->getProvider()->retrieveById('sysdba');
+        $usuario = auth()->guard()->getProvider()->retrieveById('admin.prueba');
 
         $this->assertInstanceOf(LegacyUser::class, $usuario);
         $this->assertSame(self::ADMIN, $usuario->getAuthIdentifier());

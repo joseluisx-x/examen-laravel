@@ -69,7 +69,8 @@ class LineasTrasladoTest extends TestCase
             $this->assertSame('SYSDBA', $linea['NICK']);
             $this->assertSame(642955, $linea['DUAL']);
             $this->assertSame(0, $linea['CANCELADO']);
-            $this->assertSame(0, $linea['RESTO']);
+            // RESTO es nulo en traslados.xlsx: no se inserta.
+            $this->assertArrayNotHasKey('RESTO', $linea);
             $this->assertSame(1, $linea['ESPRODUCTO']);
         }
 

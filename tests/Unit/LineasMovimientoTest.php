@@ -15,6 +15,7 @@ class LineasMovimientoTest extends TestCase
 {
     private const CONFIG = [
         'cuenta_contrapartida' => '5932',
+        'merma' => ['cuenta_contrapartida' => '593109'],
         'tipo_sesion' => 3,
         'turno' => -1,
         'tipo_operacion' => 0,
@@ -65,6 +66,46 @@ class LineasMovimientoTest extends TestCase
         $this->assertSame('Stock Sobrantes  -5.00 NIU 7753480000161;', $producto['DETALLE']);
         $this->assertSame('5.000000', $producto['CANTIDAD']);
         $this->assertSame('6.580000', $producto['MONTO']);
+    }
+
+    public function test_merma_igual_a_salidas_xlsx(): void
+    {
+        // Valores de documentos/salidas.xlsx (NOREG 642953/642954, DUAL 642952).
+        [$contra, $producto] = LineasMovimiento::construir(
+            TipoMovimiento::Salida,
+            ['LINK' => '2080100000005', 'PRODUCTO' => '7401005914546', 'UNIDAD' => 'NIU', 'PC' => '1.2'],
+            '4', 642952, 642953, 642954, 'SYSDBA', Carbon::parse('2026-12-16'), self::CONFIG,
+            motivo: 'merma', glosa: 'POR CONTEO EN PRODUCTOS', nroDoc: '123456', turno: 0,
+        );
+
+        $this->assertSame('Merma POR CONTEO EN PRODUCTOS Doc Nº123456; 4 NIU 7401005914546;', $contra['DETALLE']);
+        $this->assertSame('593109', $contra['ULINK']);
+        $this->assertSame('4.000000', $contra['CANTIDAD']);
+        $this->assertSame('4.800000', $contra['MONTO']);
+        $this->assertSame(0, $contra['TURNO']);
+        $this->assertSame(642952, $contra['DUAL']);
+
+        $this->assertSame('Stock Merma POR CONTEO EN PRODUCTOS Doc Nº123456; 4 NIU 7401005914546;', $producto['DETALLE']);
+        $this->assertSame('2080100000005', $producto['ULINK']);
+        $this->assertSame('-4.000000', $producto['CANTIDAD']);
+        $this->assertSame('-4.800000', $producto['MONTO']);
+        $this->assertSame(0, $producto['TURNO']);
+        $this->assertArrayNotHasKey('FECHADETALLE', $producto);
+        $this->assertArrayNotHasKey('UNIDADPRODUCTO', $producto);
+    }
+
+    public function test_merma_sin_glosa_ni_documento_usa_doble_espacio(): void
+    {
+        [$contra, $producto] = LineasMovimiento::construir(
+            TipoMovimiento::Salida,
+            ['LINK' => '2080100003469', 'PRODUCTO' => '645175570288', 'UNIDAD' => 'NIU', 'PC' => '2'],
+            '1', 10, 11, 12, 'SYSDBA', Carbon::parse('2026-12-16'), self::CONFIG,
+            motivo: 'merma',
+        );
+
+        $this->assertSame('Merma  1 NIU 645175570288;', $contra['DETALLE']);
+        $this->assertSame('Stock Merma  1 NIU 645175570288;', $producto['DETALLE']);
+        $this->assertSame(-1, $contra['TURNO']); // sin turno explícito manda la configuración
     }
 
     public function test_valores_fijos_y_campos_comunes(): void
