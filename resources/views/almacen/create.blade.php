@@ -166,6 +166,7 @@
 
         const formato = n => Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
         const formatoCantidad = n => Number(n || 0).toLocaleString('es-PE', { maximumFractionDigits: 4 });
+        const precioUnitario = p => p.pu ?? p.precio ?? p.pc ?? p.costo ?? 0;
 
         function movimientoTexto() {
             const motivo = motivoSelect.value === 'merma' ? 'Merma' : 'Salida';
@@ -205,7 +206,7 @@
             const i = contador++;
             const tr = cuerpo.insertRow();
             tr.dataset.noreg = p.noreg;
-            tr.dataset.pu = p.pc ?? p.costo ?? p.pu ?? p.precio ?? 0;
+            tr.dataset.pu = precioUnitario(p);
 
             const codigo = document.createElement('td');
             codigo.dataset.titulo = 'Código';
@@ -247,7 +248,7 @@
                 oculto('producto', p.noreg),
                 oculto('detalle', p.detalle ?? p.descripcion ?? ''),
                 oculto('codigo', p.codigo ?? p.producto ?? p.noreg),
-                oculto('pu', p.pc ?? p.costo ?? p.pu ?? p.precio ?? 0),
+                oculto('pu', precioUnitario(p)),
                 inputCantidad,
             );
             tr.append(celdaCantidad);
@@ -261,7 +262,7 @@
             const precio = document.createElement('td');
             precio.className = 'num';
             precio.dataset.titulo = 'PU';
-            precio.textContent = formato(p.pc ?? p.costo ?? p.pu ?? p.precio ?? 0);
+            precio.textContent = formato(precioUnitario(p));
             tr.append(precio);
 
             const subtotal = document.createElement('td');
