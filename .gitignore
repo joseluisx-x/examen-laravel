@@ -16,6 +16,13 @@ Homestead.yaml
 npm-debug.log
 yarn-error.log
 /auth.json
+# Insumos del examen y bases locales: nunca se suben (la carpeta se llama
+# doc/ en una laptop y documentos/ en la otra; se ignoran ambas).
+/doc/
+/documentos/
+*.docx
+/storage/firebird/*.FDB
+/storage/firebird/*.FBK
 /.fleet
 /.idea
 /.nova
