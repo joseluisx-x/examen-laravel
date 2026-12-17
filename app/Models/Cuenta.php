@@ -80,16 +80,46 @@ class Cuenta extends FirebirdModel
             return $query;
         }
 
-        // Firebird 2.5 lanza "string right truncation" si el parámetro de un "=" es más
-        // largo que la columna, así que solo se compara PRODUCTO/LINK cuando el texto cabe.
-        $largo = mb_strlen($texto);
+        // El buscador legacy separa varios términos con ";" (la captura muestra ","):
+        // cada término debe cumplirse (AND) y cada uno busca en las mismas columnas.
+        $terminos = array_values(array_filter(
+            array_map('trim', preg_split('/[;,]/u', $texto) ?: []),
+            fn (string $termino) => $termino !== ''
+        ));
 
-        return $query->where(function (Builder $q) use ($texto, $largo) {
-            $q->whereRaw('"DETALLE" CONTAINING ?', [$texto])
-                ->when($largo <= self::LARGO_PRODUCTO, fn (Builder $q) => $q->orWhere('PRODUCTO', $texto))
-                ->when($largo <= self::LARGO_LINK, fn (Builder $q) => $q->orWhere('LINK', $texto))
-                ->orWhereRaw('"CODIGOS" CONTAINING ?', [$texto]);
+        if ($terminos === []) {
+            return $query;
+        }
+
+        if (count($terminos) > 1) {
+            return $query->where(function (Builder $q) use ($terminos) {
+                foreach ($terminos as $termino) {
+                    $q->where(function (Builder $t) use ($termino) {
+                        $this->aplicarTerminoBusqueda($t, $termino);
+                    });
+                }
+            });
+        }
+
+        return $query->where(function (Builder $q) use ($terminos) {
+            $this->aplicarTerminoBusqueda($q, $terminos[0]);
         });
+    }
+
+    /**
+     * Un término de búsqueda: descripción/códigos alternos parciales o código exacto.
+     *
+     * Firebird 2.5 lanza "string right truncation" si el parámetro de un "=" es más
+     * largo que la columna, así que solo se compara PRODUCTO/LINK cuando el texto cabe.
+     */
+    private function aplicarTerminoBusqueda(Builder $query, string $termino): void
+    {
+        $largo = mb_strlen($termino);
+
+        $query->whereRaw('"DETALLE" CONTAINING ?', [$termino])
+            ->when($largo <= self::LARGO_PRODUCTO, fn (Builder $q) => $q->orWhere('PRODUCTO', $termino))
+            ->when($largo <= self::LARGO_LINK, fn (Builder $q) => $q->orWhere('LINK', $termino))
+            ->orWhereRaw('"CODIGOS" CONTAINING ?', [$termino]);
     }
 
     /** Filtra por tipo: productos, cuentas o todos. */
