@@ -22,21 +22,34 @@ class RegistrarMovimiento
 
     /**
      * @param  array<int, array{producto: int|string, cantidad: string|int|float}>  $items  producto = CUENTAS.NOREG
+     * @param  array{motivo?: ?string, glosa?: ?string, nro_doc?: ?string, turno?: ?int}  $legacy  campos legacy opcionales (merma)
      * @return int DUAL de la operación (agrupa todas sus líneas)
      *
      * @throws ValidationException si un producto no existe, no es producto o no tiene stock suficiente
      */
-    public function ejecutar(TipoMovimiento $tipo, array $items, string $usuario, ?CarbonInterface $fecha = null): int
+    public function ejecutar(TipoMovimiento $tipo, array $items, string $usuario, ?CarbonInterface $fecha = null, array $legacy = []): int
     {
         $config = config('inventario');
         $fecha ??= Carbon::today();
         $usuario = mb_strtoupper(trim($usuario));
         $items = $this->agrupar($items);
 
+        $motivo = $legacy['motivo'] ?? null;
+
+        if ($motivo === 'merma' && $tipo !== TipoMovimiento::Salida) {
+            throw ValidationException::withMessages([
+                'motivo' => 'La merma solo aplica a salidas de almacén.',
+            ]);
+        }
+
+        $cuentaContrapartida = $motivo === 'merma'
+            ? ($config['merma']['cuenta_contrapartida'] ?? '593109')
+            : $config['cuenta_contrapartida'];
+
         $conexion = $this->db->connection('firebird');
 
-        return $conexion->transaction(function () use ($conexion, $tipo, $items, $usuario, $fecha, $config) {
-            $this->verificarContrapartida($conexion, $config['cuenta_contrapartida']);
+        return $conexion->transaction(function () use ($conexion, $tipo, $items, $usuario, $fecha, $config, $legacy, $cuentaContrapartida) {
+            $this->verificarContrapartida($conexion, $cuentaContrapartida);
 
             $dual = $this->siguienteNumero($conexion, $config['generador']);
 
@@ -60,6 +73,10 @@ class RegistrarMovimiento
                     $this->siguienteNumero($conexion, $config['generador']),
                     $this->siguienteNumero($conexion, $config['generador']),
                     $usuario, $fecha, $config,
+                    motivo: $legacy['motivo'] ?? null,
+                    glosa: $legacy['glosa'] ?? null,
+                    nroDoc: $legacy['nro_doc'] ?? null,
+                    turno: isset($legacy['turno']) ? (int) $legacy['turno'] : null,
                 );
 
                 // Los triggers RECALCULO_R_INSERTAR actualizan CUENTAS.CANTIDAD y MONTO.

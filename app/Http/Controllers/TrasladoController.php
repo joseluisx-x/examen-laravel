@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cuenta;
+use App\Models\LegacyUser;
 use App\Services\Almacen\LineasMovimiento;
 use App\Services\Almacen\RegistrarTraslado;
 use Illuminate\Database\QueryException;
@@ -38,7 +39,7 @@ class TrasladoController extends Controller
         ]);
 
         $productos = Cuenta::query()
-            ->select(['NOREG', 'LINK', 'DETALLE', 'PRODUCTO', 'UNIDAD', 'CANTIDAD', 'PC', 'PV', 'PU'])
+            ->select(['NOREG', 'LINK', 'ULINK', 'DETALLE', 'PRODUCTO', 'UNIDAD', 'CANTIDAD', 'PC', 'PV', 'PU'])
             ->where('ULINK', $datos['almacen'])
             ->where('ESPRODUCTO', Cuenta::TIPO_PRODUCTO)
             ->buscar($datos['q'])
@@ -49,11 +50,18 @@ class TrasladoController extends Controller
                 'noreg' => $c->NOREG,
                 'link' => $c->LINK,
                 'producto' => $c->PRODUCTO ?: $c->LINK,
+                'codigo' => $c->PRODUCTO ?: $c->LINK,
                 'detalle' => $c->DETALLE,
+                'descripcion' => $c->DETALLE,
                 'unidad' => $c->UNIDAD,
                 'cantidad' => LineasMovimiento::texto((string) $c->CANTIDAD),
+                'stock' => (float) $c->CANTIDAD,
                 'costo' => (float) $c->PC,
+                'pc' => (float) $c->PC,
+                'pv' => (float) $c->PV,
+                'pu' => (float) $c->PU,
                 'precio' => (float) $c->PU,
+                'almacen' => trim((string) $c->ULINK),
             ]);
 
         return response()->json($productos);
@@ -93,8 +101,17 @@ class TrasladoController extends Controller
             throw $e;
         }
 
+        // Registros es solo ADMIN: ALMACEN se queda en el formulario con el aviso de éxito.
+        $autenticado = $request->user();
+
+        if ($autenticado instanceof LegacyUser && $autenticado->esAdmin()) {
+            return redirect()
+                ->route('registros.show', $resultado['dual'])
+                ->with('exito', 'Traslado registrado.');
+        }
+
         return redirect()
-            ->route('registros.show', $resultado['dual'])
+            ->route('traslados.create')
             ->with('exito', 'Traslado registrado.');
     }
 }

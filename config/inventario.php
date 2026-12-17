@@ -23,6 +23,14 @@ return [
     'max_productos' => 100,
 
     /*
+    | Merma (pantalla /almacen/nuevo con motivo "merma", formato de documentos/salidas.xlsx):
+    | contrapartida 593109 y DETALLE "Merma {glosa} Doc Nº{doc}; {cantidad} {UNIDAD} {PRODUCTO};".
+    */
+    'merma' => [
+        'cuenta_contrapartida' => env('INVENTARIO_MERMA_CUENTA_CONTRAPARTIDA', '593109'),
+    ],
+
+    /*
     | Ajuste de stock por conteo físico (pantalla /ajuste-stock).
     | Solo productos hijos de la cuenta de stock; contrapartida "Sobrante y faltante".
     | DUAL = NOREG de la primera línea generada en la operación.

@@ -58,7 +58,7 @@ class LineasTraslado
             'FECHA' => $fecha->toDateString(),
             'CALCULO' => null,
             'CANCELADO' => 0,
-            'RESTO' => 0,
+            // RESTO va nulo en traslados.xlsx: no se inserta (queda en NULL por defecto).
             'TURNO' => $traslado['turno'] ?? 0,
             'TIPO_SESION' => $traslado['tipo_sesion'] ?? 30,
             'NICK' => self::corto($usuario, 32),

@@ -31,6 +31,10 @@ class LineasMovimiento
         string $usuario,
         CarbonInterface $fecha,
         array $config,
+        ?string $motivo = null,
+        ?string $glosa = null,
+        ?string $nroDoc = null,
+        ?int $turno = null,
     ): array {
         $cantidad = self::decimal($cantidad);
         $costo = self::decimal((string) ($producto['PC'] ?? '0'));
@@ -46,11 +50,24 @@ class LineasMovimiento
         $cantidadProducto = $signo > 0 ? $cantidad : bcmul($cantidad, '-1', 6);
         $montoProducto = $signo > 0 ? $monto : bcmul($monto, '-1', 6);
 
-        $detalleContrapartida = "{$tipo->prefijo()}  {$texto} {$sufijo}";
-        // El sistema actual escribe la cantidad de "Stock Sobrantes" con signo y dos decimales: "-5.00".
-        $detalleProducto = $tipo === TipoMovimiento::Salida
-            ? "Stock Salidas  {$texto} {$sufijo}"
-            : 'Stock Sobrantes  '.number_format(-(float) $cantidad, 2, '.', '')." {$sufijo}";
+        $esMerma = $motivo === 'merma';
+        $cuentaContrapartida = $config['cuenta_contrapartida'];
+
+        if ($esMerma) {
+            // Formato de documentos/salidas.xlsx y de REGISTRO real:
+            // "Merma POR CONTEO EN PRODUCTOS Doc Nº123456; 4 NIU 7401005914546;"
+            // Sin glosa ni documento queda "Merma  1 NIU ...;" (doble espacio, como Salidas).
+            $segmento = self::segmentoMerma($glosa, $nroDoc);
+            $detalleContrapartida = 'Merma'.($segmento !== '' ? ' '.$segmento.';' : ' ')." {$texto} {$sufijo}";
+            $detalleProducto = 'Stock '.$detalleContrapartida;
+            $cuentaContrapartida = $config['merma']['cuenta_contrapartida'] ?? '593109';
+        } else {
+            $detalleContrapartida = "{$tipo->prefijo()}  {$texto} {$sufijo}";
+            // El sistema actual escribe la cantidad de "Stock Sobrantes" con signo y dos decimales: "-5.00".
+            $detalleProducto = $tipo === TipoMovimiento::Salida
+                ? "Stock Salidas  {$texto} {$sufijo}"
+                : 'Stock Sobrantes  '.number_format(-(float) $cantidad, 2, '.', '')." {$sufijo}";
+        }
 
         // FECHADETALLE y UNIDADPRODUCTO son columnas COMPUTED BY en REGISTRO: las calcula la base.
         $comunes = [
@@ -59,7 +76,7 @@ class LineasMovimiento
             'PRODUCTO' => self::corto($producto['PRODUCTO'] ?? null, 18),
             'CALCULO' => 0,
             'CANCELADO' => 0,
-            'TURNO' => $config['turno'],
+            'TURNO' => $turno ?? $config['turno'],
             'TIPO_SESION' => $config['tipo_sesion'],
             'TIPOOPERACION' => $config['tipo_operacion'],
             'NICK' => self::corto($usuario, 32),
@@ -72,7 +89,7 @@ class LineasMovimiento
         $contrapartida = $comunes + [
             'NOREG' => $noregContrapartida,
             'DETALLE' => self::corto($detalleContrapartida, 250),
-            'ULINK' => $config['cuenta_contrapartida'],
+            'ULINK' => $cuentaContrapartida,
             'CANTIDAD' => bcmul($cantidadProducto, '-1', 6),
             'MONTO' => bcmul($montoProducto, '-1', 6),
         ];
@@ -86,6 +103,17 @@ class LineasMovimiento
         ];
 
         return [$contrapartida, $lineaProducto];
+    }
+
+    /** Glosa y documento de la merma, en mayúsculas como los graba el sistema actual. */
+    private static function segmentoMerma(?string $glosa, ?string $nroDoc): string
+    {
+        $partes = array_filter([
+            mb_strtoupper(trim((string) $glosa)),
+            trim((string) $nroDoc) !== '' ? 'Doc Nº'.trim((string) $nroDoc) : '',
+        ]);
+
+        return implode(' ', $partes);
     }
 
     /** Normaliza a texto decimal con 6 decimales (NUMERIC(18,6)). */

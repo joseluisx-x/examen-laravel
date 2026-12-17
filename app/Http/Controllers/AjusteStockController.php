@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cuenta;
+use App\Models\LegacyUser;
 use App\Services\Almacen\AjustarStock;
 use App\Services\Almacen\LineasMovimiento;
 use Illuminate\Database\QueryException;
@@ -79,7 +80,10 @@ class AjusteStockController extends Controller
                 LineasMovimiento::texto($resultado['stock_anterior']),
                 LineasMovimiento::texto($resultado['stock_nuevo']),
             ),
-            'url' => route('registros.show', $resultado['dual']),
+            // Registros es solo ADMIN: ALMACEN vuelve al ajuste sin enlace a esa pantalla.
+            'url' => ($request->user() instanceof LegacyUser && $request->user()->esAdmin())
+                ? route('registros.show', $resultado['dual'])
+                : route('ajuste.index'),
         ], 201);
     }
 }
