@@ -30,17 +30,24 @@ DB_PASSWORD=tu_clave
 DB_CHARSET=UTF8
 ```
 
-`store.fdb` ya contiene metadata y datos. Las únicas migraciones son las del login (tablas `users` y `migrations`):
-
-```bash
-php artisan migrate --seed   # crea las tablas y el usuario ADMIN (clave inicial Abcd1234$)
-```
+`store.fdb` ya contiene metadata y datos: no hace falta ejecutar migraciones para usar el sistema.
+Se conserva la migración de `users`/`migrations` como andamiaje de Laravel, pero el login usa `FBUSERSV4`.
 
 ### Login
 
-Todo el sistema exige sesión (middleware `auth` de Laravel). El ingreso es por `username` + contraseña en `/login`,
-con bloqueo de un minuto tras 5 intentos fallidos y opción «Mantener la sesión iniciada».
-El usuario no distingue mayúsculas (se guarda en mayúsculas, como `NICK`); la contraseña sí.
+Todo el sistema exige sesión (middleware `auth` de Laravel). El ingreso en `/login` se valida contra la tabla
+legacy `FBUSERSV4` con el algoritmo de `documentos/cifrado.pas` (`App\Support\CifradoLegacy`), no con bcrypt.
+El usuario (`NICK`) no distingue mayúsculas; la contraseña sí. Hay bloqueo de un minuto tras 5 intentos fallidos
+y opción «Mantener la sesión iniciada» (el token se guarda en la caché configurada).
+
+Roles (`FBUSERSV4.CATEGORIA`):
+
+| Rol | Acceso |
+|---|---|
+| `ADMIN` | Todo: estado, cuentas, registros, almacén, traslados y ajuste de stock. |
+| `ALMACEN` | Solo almacén, traslados y ajuste de stock. |
+
+Los usuarios con otro rol no pueden ingresar.
 
 En Firebird 2.5, la gramática de esquema del paquete no funciona con Laravel 12. `App\Database\Schema\FirebirdSchemaGrammar`
 la reemplaza: los `id` autoincrementales se crean con generador + trigger (`GEN_USERS_ID`, `TRG_USERS_ID_BI`) e
@@ -59,13 +66,16 @@ php artisan serve
 - `/cuentas/{NOREG}` muestra la ficha, sus subcuentas y sus movimientos.
 - `/registros` lista los movimientos (tabla REGISTRO), por defecto de los últimos 30 días, con filtros de fecha, documento (NUMOP) y detalle.
 - `/registros/{NOREG}` muestra un movimiento y las demás líneas de su operación (mismo DUAL).
+- `/almacen/nuevo` registra salidas y sobrantes (entradas) de productos.
+- `/ajuste-stock` ajusta el stock contado contra la cuenta 3707.
+- `/traslados/nuevo` registra traslados de cantidad entre productos de almacén.
 
 ### Modelo de datos
 
 - `CUENTAS.LINK` es el código único; `CUENTAS.ULINK` es el LINK del padre (plan de cuentas jerárquico). Los productos tienen `ESPRODUCTO = 1`.
 - `REGISTRO.ULINK` apunta a `CUENTAS.LINK`. `REGISTRO.DUAL` agrupa las líneas de una operación.
 - `CUENTAS.MONTO` y `CUENTAS.CANTIDAD` (saldo y stock) los recalculan los triggers `RECALCULO_*`.
-- Los modelos `Cuenta` y `Registro` son **de solo lectura** (trait `SoloLectura`). La única escritura es la de almacén, por `App\Services\Almacen\RegistrarMovimiento`.
+- Los modelos `Cuenta` y `Registro` son **de solo lectura** (trait `SoloLectura`). Las únicas escrituras son las de almacén (`RegistrarMovimiento`), ajuste (`AjustarStock`) y traslados (`RegistrarTraslado`).
 - `REGISTRO.FECHADETALLE` y `REGISTRO.UNIDADPRODUCTO` son columnas calculadas (`COMPUTED BY`): no se insertan.
 - `TIPO_SESION`: 0 sistema, 1 caja, 2 venta, 3 almacén, 4 servicios inicial, 5 liquidación, 7 carga inicial. Con dos dígitos, la unidad es el punto de venta (21 = venta en PV 1).
 
@@ -82,6 +92,14 @@ Cada producto genera dos líneas que suman cero, unidas por `DUAL` (tomado de `G
 El costo es el `PC` actual del producto. Los triggers actualizan stock y saldos.
 Toda la operación va en una transacción y bloquea cada producto (`WITH LOCK`): si un producto falla, no se graba nada.
 Por defecto no se permite dejar stock negativo (`INVENTARIO_PERMITIR_STOCK_NEGATIVO=true` para permitirlo). Ver `config/inventario.php`.
+
+### Traslados (`/traslados/nuevo`)
+
+Siguen el formato de `documentos/traslados.xlsx`: `TIPO_SESION = 30`, tres líneas con
+`DUAL = NOREG` de la primera línea (`GENNROREG`). La primera descuenta stock del producto origen
+(`ULINK` origen, cantidad negativa), la segunda lo suma al destino y la tercera es la línea
+«Dif. por traslado de productos» con `CANTIDAD` nula y el ajuste de `MONTO` si los costos difieren.
+Todo va en una transacción con bloqueo `WITH LOCK` de ambos productos.
 
 ### Transacciones con pdo_firebird
 

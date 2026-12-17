@@ -19,7 +19,7 @@ class AlmacenController extends Controller
     {
         return view('almacen.create', [
             'tipos' => TipoMovimiento::cases(),
-            'usuario' => $request->session()->get('almacen.usuario', ''),
+            'usuario' => $request->session()->get('almacen.usuario', $request->user()->username),
         ]);
     }
 

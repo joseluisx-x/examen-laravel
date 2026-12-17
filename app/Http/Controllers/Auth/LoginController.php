@@ -51,10 +51,21 @@ class LoginController extends Controller
             ]);
         }
 
+        $autenticado = Auth::user();
+
+        if (! $autenticado instanceof \App\Models\LegacyUser
+            || ! ($autenticado->esAdmin() || $autenticado->esAlmacen())) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'username' => 'Tu usuario no tiene acceso al sistema de inventarios.',
+            ]);
+        }
+
         RateLimiter::clear($llave);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('cuentas.index'));
+        return redirect()->intended(route($autenticado->homeRoute()));
     }
 
     public function destroy(Request $request): RedirectResponse

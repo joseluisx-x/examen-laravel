@@ -31,4 +31,16 @@ return [
         'cuenta_stock' => env('INVENTARIO_AJUSTE_CUENTA_STOCK', '20801'),
         'cuenta_contrapartida' => env('INVENTARIO_AJUSTE_CONTRAPARTIDA', '3707'),
     ],
+
+    /*
+    | Traslados entre productos de almacenes (pantalla /traslados/nuevo).
+    | Formato tomado de documentos/traslados.xlsx: TIPO_SESION=30, 3 líneas por traslado,
+    | DUAL = NOREG de la primera línea.
+    */
+    'traslado' => [
+        'cuenta_almacenes' => env('INVENTARIO_CUENTA_ALMACENES', '208'),
+        'tipo_sesion' => 30,
+        'turno' => 0,
+        'igv' => env('INVENTARIO_IGV', '0.18'),
+    ],
 ];
