@@ -7,9 +7,15 @@
         $almacenes = $almacenes ?? collect([(object) ['LINK' => (string) config('inventario.ajuste.cuenta_stock'), 'DETALLE' => 'Market Campo Verde']]);
         $hoy = $hoy ?? now()->toDateString();
         $itemsOld = array_values(old('items', []));
+        $tipoOld = old('tipo', 'salida');
         $motivoOld = old('motivo', 'salida');
         $glosaOld = old('glosa', 'POR CONTEO EN PRODUCTOS');
         $turnoOld = (string) old('turno', '0');
+        $prefijoOld = match ($tipoOld) {
+            'entrada' => 'Entrada',
+            'sobrante' => 'Sobrante',
+            default => $motivoOld === 'merma' ? 'Merma' : 'Salida',
+        };
     @endphp
 
     <h1>Nuevo movimiento de almacén</h1>
@@ -109,7 +115,7 @@
                     <tr data-noreg="{{ $noreg }}" data-pu="{{ $puProducto }}">
                         <td data-titulo="Código">{{ $codigoProducto }}</td>
                         <td data-titulo="Movimiento">
-                            <span data-movimiento>{{ $motivoOld === 'merma' ? 'Merma' : 'Salida' }} {{ $glosaOld }}</span>
+                            <span data-movimiento>{{ $prefijoOld }} {{ $glosaOld }}</span>
                         </td>
                         <td data-titulo="Cantidad" class="num">
                             <input type="hidden" name="items[{{ $i }}][producto]" value="{{ $noreg }}">
@@ -169,9 +175,13 @@
         const precioUnitario = p => p.pu ?? p.precio ?? p.pc ?? p.costo ?? 0;
 
         function movimientoTexto() {
-            const motivo = motivoSelect.value === 'merma' ? 'Merma' : 'Salida';
+            const tipo = form.querySelector('input[name="tipo"]:checked')?.value || 'salida';
+            let prefijo = 'Salida';
+            if (tipo === 'entrada') prefijo = 'Entrada';
+            else if (tipo === 'sobrante') prefijo = 'Sobrante';
+            else if (motivoSelect.value === 'merma') prefijo = 'Merma';
             const glosa = glosaInput.value.trim();
-            return `${motivo}${glosa ? ' ' + glosa : ''}`;
+            return `${prefijo}${glosa ? ' ' + glosa : ''}`;
         }
 
         function actualizarMovimiento() {
