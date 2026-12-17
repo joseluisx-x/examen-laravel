@@ -85,7 +85,7 @@ php artisan serve
 - `/cuentas/{NOREG}` muestra la ficha, sus subcuentas y sus movimientos.
 - `/registros` lista los movimientos (tabla REGISTRO), por defecto de los últimos 30 días, con filtros de fecha, documento (NUMOP) y detalle.
 - `/registros/{NOREG}` muestra un movimiento y las demás líneas de su operación (mismo DUAL).
-- `/almacen/nuevo` registra salidas y sobrantes (entradas) de productos.
+- `/almacen/nuevo` registra salidas (incluida **merma**), **entradas** y sobrantes de productos.
 - `/ajuste-stock` ajusta el stock contado contra la cuenta 3707.
 - `/traslados/nuevo` registra traslados de cantidad entre productos de almacén.
 
@@ -103,10 +103,12 @@ php artisan serve
 Graban en REGISTRO con el mismo formato que el sistema actual (`TIPO_SESION = 3`, `TIPOOPERACION = 0`).
 Cada producto genera dos líneas que suman cero, unidas por `DUAL` (tomado de `GENNROREG`):
 
-| Tipo | Línea contrapartida (cuenta 5932) | Línea del producto |
+| Tipo | Línea contrapartida (cuenta 5932; merma 593109) | Línea del producto |
 |---|---|---|
 | Salida | `Salidas  5 NIU <código>;` CANTIDAD +5 | `Stock Salidas  5 NIU <código>;` CANTIDAD −5 |
 | Sobrante | `Sobrantes  5 NIU <código>;` CANTIDAD −5 | `Stock Sobrantes  -5.00 NIU <código>;` CANTIDAD +5 |
+| Entrada | `Entradas  5 NIU <código>;` CANTIDAD −5 | `Stock Entradas  -5.00 NIU <código>;` CANTIDAD +5 |
+| Merma | `Merma {glosa} Doc Nº<doc>; 5 NIU <código>;` CANTIDAD +5 | `Stock Merma {glosa} Doc Nº<doc>; 5 NIU <código>;` CANTIDAD −5 |
 
 El costo es el `PC` actual del producto. Los triggers actualizan stock y saldos.
 Toda la operación va en una transacción y bloquea cada producto (`WITH LOCK`): si un producto falla, no se graba nada.
@@ -119,6 +121,15 @@ Siguen el formato de `documentos/traslados.xlsx`: `TIPO_SESION = 30`, tres líne
 (`ULINK` origen, cantidad negativa), la segunda lo suma al destino y la tercera es la línea
 «Dif. por traslado de productos» con `CANTIDAD` nula y el ajuste de `MONTO` si los costos difieren.
 Todo va en una transacción con bloqueo `WITH LOCK` de ambos productos.
+
+Nota: la base real de trabajo solo tiene un almacén (`20801`, Market Campo Verde), así que hoy el
+traslado se demuestra entre productos del mismo almacén. El código ya admite almacenes distintos
+(lista los hijos de `208` y valida que origen y destino cuelguen de uno de ellos); con un segundo
+almacén creado, funciona sin cambios.
+
+> Los archivos de `documentos/` (el `.docx` del examen, `cifrado.pas`, los Excel dorados y las
+> capturas) son insumos externos de trabajo: están ignorados en Git y no viajan al clonar el repo.
+> El formato que describen ya quedó incorporado en el código y en las pruebas.
 
 ### Transacciones con pdo_firebird
 
@@ -136,7 +147,7 @@ Para nuevas tablas, hereda de `App\Models\FirebirdModel` y declara `$table` y `$
 ## Pruebas
 
 ```bash
-php artisan test                          # todas (158 pruebas al entregar)
+php artisan test                          # todas (160 pruebas al entregar)
 php artisan test --testsuite=Unit         # sin base de datos
 php artisan test --testsuite=Integration  # contra la copia STORE_PRUEBAS.FDB
 ```
